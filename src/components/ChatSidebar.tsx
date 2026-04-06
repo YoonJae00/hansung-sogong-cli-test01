@@ -4,7 +4,7 @@ import { useState, useRef, useEffect } from 'react';
 import { useKanbanStore } from '@/store/kanbanStore';
 import { Send, Bot, User, Loader2, Sparkles, Trash2 } from 'lucide-react';
 import { AIConfigPanel } from './AIConfigPanel';
-import { getAISuggestions } from '@/lib/ai-provider';
+import { getAIResponse } from '@/lib/ai-provider';
 import { AISuggestionCard } from './AISuggestionCard';
 
 export function ChatSidebar() {
@@ -12,17 +12,19 @@ export function ChatSidebar() {
   const [isLoading, setIsLoading] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   
-  const { chatMessages, addChatMessage, clearChat, aiSettings, columns } = useKanbanStore();
+  const { boards, activeBoardId, addChatMessage, clearChat, aiSettings, addTask, markSuggestionAsAdded } = useKanbanStore();
+  const activeBoard = boards[activeBoardId];
+  const chatMessages = activeBoard?.chatMessages || [];
 
   useEffect(() => {
     if (scrollRef.current) {
       scrollRef.current.scrollTop = scrollRef.current.scrollHeight;
     }
-  }, [chatMessages, isLoading]);
+  }, [chatMessages.length, isLoading]); // 의존성을 length로 변경하여 최적화
 
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!input.trim() || isLoading) return;
+    if (!input.trim() || isLoading || !activeBoard) return;
 
     const userMsg = input.trim();
     setInput('');
@@ -30,14 +32,37 @@ export function ChatSidebar() {
     setIsLoading(true);
 
     try {
-      const suggestions = await getAISuggestions(userMsg, aiSettings, columns);
+      const response = await getAIResponse(userMsg, aiSettings, activeBoard.columns, chatMessages);
       
+      // Handle automatic execution of actions
+      if (response.execute && response.execute.length > 0) {
+        // Find the last suggestions to reference
+        const lastAssistantWithSuggestions = [...chatMessages].reverse().find(m => m.suggestions && m.suggestions.length > 0);
+        
+        if (lastAssistantWithSuggestions?.suggestions) {
+          response.execute.forEach(action => {
+            if (action.action === 'ADD_TASK') {
+              const suggestion = lastAssistantWithSuggestions.suggestions![action.suggestionIndex];
+              if (suggestion && !suggestion.isAdded) {
+                addTask(
+                  suggestion.recommendedColumnId,
+                  suggestion.title,
+                  suggestion.description,
+                  suggestion.tags
+                );
+                // Mark as added in the store to sync UI
+                markSuggestionAsAdded(lastAssistantWithSuggestions.id, action.suggestionIndex);
+              }
+            }
+          });
+        }
+      }
+
       addChatMessage({
         role: 'assistant',
-        content: suggestions.length > 0 
-          ? `계획을 분석하여 ${suggestions.length}개의 작업을 추출했습니다. 보드에 추가하시겠습니까?`
-          : "말씀하신 내용에서 명확한 작업을 찾지 못했습니다. 조금 더 구체적으로 말씀해 주시겠어요?",
-        suggestions: suggestions
+        content: response.message,
+        suggestions: response.suggestions,
+        actions: response.execute
       });
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : '알 수 없는 에러';
@@ -56,7 +81,7 @@ export function ChatSidebar() {
       <div className="p-4 border-b border-gray-200 flex items-center justify-between bg-white sticky top-0 z-10">
         <div className="flex items-center gap-2 font-bold text-gray-800">
           <Sparkles className="text-blue-500" size={20} />
-          AI Planner
+          AI Planner ({activeBoard?.title})
         </div>
         <button 
           onClick={clearChat}
@@ -97,7 +122,12 @@ export function ChatSidebar() {
             {msg.suggestions && msg.suggestions.length > 0 && (
               <div className="w-full mt-3 flex flex-col gap-2 pl-10">
                 {msg.suggestions.map((s, i) => (
-                  <AISuggestionCard key={i} suggestion={s} />
+                  <div key={i} className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold text-gray-400">{i + 1}.</span>
+                    <div className="flex-1">
+                      <AISuggestionCard suggestion={s} messageId={msg.id} index={i} />
+                    </div>
+                  </div>
                 ))}
               </div>
             )}
@@ -121,7 +151,7 @@ export function ChatSidebar() {
         <div className="relative">
           <input
             type="text"
-            placeholder="어떤 계획이 있으신가요?"
+            placeholder="계획을 말하거나 '1, 2번 등록해줘'라고 하세요."
             value={input}
             onChange={(e) => setInput(e.target.value)}
             disabled={isLoading}

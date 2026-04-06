@@ -20,13 +20,15 @@ import { TaskCard } from './TaskCard';
 import { Column as ColumnType, Task } from '@/types/kanban';
 import { Plus } from 'lucide-react';
 import { ChatSidebar } from './ChatSidebar';
+import { WorkspaceSidebar } from './WorkspaceSidebar';
+import { UndoSnackbar } from './UndoSnackbar';
 
 export function Board() {
-  const columns = useKanbanStore((state) => state.columns);
-  const tasks = useKanbanStore((state) => state.tasks);
-  const addColumn = useKanbanStore((state) => state.addColumn);
-  const moveColumn = useKanbanStore((state) => state.moveColumn);
-  const moveTask = useKanbanStore((state) => state.moveTask);
+  const { boards, activeBoardId, addColumn, moveColumn, moveTask } = useKanbanStore();
+  
+  const activeBoard = boards[activeBoardId];
+  const columns = activeBoard?.columns || [];
+  const tasks = activeBoard?.tasks || [];
 
   const [mounted, setMounted] = useState(false);
   const [activeColumn, setActiveColumn] = useState<ColumnType | null>(null);
@@ -49,7 +51,7 @@ export function Board() {
   );
 
   if (!mounted) {
-    return <div className="p-8 text-gray-500 flex items-center justify-center h-screen w-full">Loading board...</div>;
+    return <div className="p-8 text-gray-500 flex items-center justify-center h-screen w-full">Loading workspaces...</div>;
   }
 
   const sortedColumns = [...columns].sort((a, b) => a.order - b.order);
@@ -65,73 +67,82 @@ export function Board() {
 
   return (
     <div className="flex h-screen bg-gray-100 font-sans overflow-hidden">
+      <WorkspaceSidebar />
+      
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-          <h1 className="text-xl font-bold text-gray-800">My Kanban Board</h1>
+        <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between shadow-sm">
+          <h1 className="text-xl font-bold text-gray-800">{activeBoard?.title || 'No Workspace'}</h1>
         </header>
         
-        <main className="flex-1 overflow-x-auto overflow-y-hidden p-6">
-          <DndContext
-            sensors={sensors}
-            collisionDetection={closestCorners}
-            onDragStart={handleDragStart}
-            onDragOver={handleDragOver}
-            onDragEnd={handleDragEnd}
-          >
-            <div className="flex gap-6 h-full items-start">
-              <SortableContext items={sortedColumns.map(c => c.id)} strategy={horizontalListSortingStrategy}>
-                {sortedColumns.map((col) => (
-                  <Column
-                    key={col.id}
-                    column={col}
-                    tasks={tasks.filter((t) => t.columnId === col.id)}
-                  />
-                ))}
-              </SortableContext>
-              
-              {/* Add Column Button */}
-              <div className="w-80 flex-shrink-0">
-                {isAddingColumn ? (
-                  <form onSubmit={handleAddColumn} className="bg-white p-3 rounded-xl shadow-sm border border-gray-200 flex flex-col gap-2">
-                    <input
-                      autoFocus
-                      type="text"
-                      placeholder="Column title..."
-                      value={newColumnTitle}
-                      onChange={(e) => setNewColumnTitle(e.target.value)}
-                      className="border border-gray-300 rounded p-2 text-sm focus:outline-none focus:border-blue-500"
-                    />
-                    <div className="flex gap-2">
-                      <button type="submit" className="bg-blue-500 text-white px-3 py-1 rounded text-sm hover:bg-blue-600 transition-colors">Add</button>
-                      <button type="button" onClick={() => setIsAddingColumn(false)} className="text-gray-500 px-3 py-1 rounded text-sm hover:bg-gray-100 transition-colors">Cancel</button>
-                    </div>
-                  </form>
-                ) : (
-                  <button
-                    onClick={() => setIsAddingColumn(true)}
-                    className="flex items-center gap-2 bg-gray-200/50 hover:bg-gray-200 text-gray-600 w-full p-4 rounded-xl transition-colors font-medium"
-                  >
-                    <Plus size={20} />
-                    Add Column
-                  </button>
-                )}
-              </div>
+        <main className="flex-1 overflow-x-auto overflow-y-hidden p-6 relative">
+          {!activeBoard ? (
+            <div className="h-full flex items-center justify-center text-gray-400 italic">
+              Please select or create a workspace to begin.
             </div>
+          ) : (
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCorners}
+              onDragStart={handleDragStart}
+              onDragOver={handleDragOver}
+              onDragEnd={handleDragEnd}
+            >
+              <div className="flex gap-6 h-full items-start">
+                <SortableContext items={sortedColumns.map(c => c.id)} strategy={horizontalListSortingStrategy}>
+                  {sortedColumns.map((col) => (
+                    <Column
+                      key={col.id}
+                      column={col}
+                      tasks={tasks.filter((t) => t.columnId === col.id)}
+                    />
+                  ))}
+                </SortableContext>
+                
+                {/* Add Column Button */}
+                <div className="w-80 flex-shrink-0">
+                  {isAddingColumn ? (
+                    <form onSubmit={handleAddColumn} className="bg-white p-3 rounded-xl shadow-sm border border-gray-200 flex flex-col gap-2">
+                      <input
+                        autoFocus
+                        type="text"
+                        placeholder="Column title..."
+                        value={newColumnTitle}
+                        onChange={(e) => setNewColumnTitle(e.target.value)}
+                        className="border border-gray-300 rounded p-2 text-sm focus:outline-none focus:border-blue-500"
+                      />
+                      <div className="flex gap-2">
+                        <button type="submit" className="bg-blue-500 text-white px-3 py-1 rounded text-sm hover:bg-blue-600 transition-colors">Add</button>
+                        <button type="button" onClick={() => setIsAddingColumn(false)} className="text-gray-500 px-3 py-1 rounded text-sm hover:bg-gray-100 transition-colors">Cancel</button>
+                      </div>
+                    </form>
+                  ) : (
+                    <button
+                      onClick={() => setIsAddingColumn(true)}
+                      className="flex items-center gap-2 bg-gray-200/50 hover:bg-gray-200 text-gray-600 w-full p-4 rounded-xl transition-colors font-medium"
+                    >
+                      <Plus size={20} />
+                      Add Column
+                    </button>
+                  )}
+                </div>
+              </div>
 
-            <DragOverlay>
-              {activeColumn && (
-                <Column
-                  column={activeColumn}
-                  tasks={tasks.filter((t) => t.columnId === activeColumn.id)}
-                />
-              )}
-              {activeTask && <TaskCard task={activeTask} />}
-            </DragOverlay>
-          </DndContext>
+              <DragOverlay>
+                {activeColumn && (
+                  <Column
+                    column={activeColumn}
+                    tasks={tasks.filter((t) => t.columnId === activeColumn.id)}
+                  />
+                )}
+                {activeTask && <TaskCard task={activeTask} />}
+              </DragOverlay>
+            </DndContext>
+          )}
         </main>
       </div>
 
       <ChatSidebar />
+      <UndoSnackbar />
     </div>
   );
 

@@ -3,27 +3,32 @@
 import { AISuggestion } from '@/types/kanban';
 import { useKanbanStore } from '@/store/kanbanStore';
 import { Plus, Check } from 'lucide-react';
-import { useState } from 'react';
 
 interface AISuggestionCardProps {
   suggestion: AISuggestion;
+  messageId: string;
+  index: number;
 }
 
-export function AISuggestionCard({ suggestion }: AISuggestionCardProps) {
-  const [isAdded, setIsAdded] = useState(false);
+export function AISuggestionCard({ suggestion, messageId, index }: AISuggestionCardProps) {
   const addTask = useKanbanStore((state) => state.addTask);
-  const columns = useKanbanStore((state) => state.columns);
+  const markSuggestionAsAdded = useKanbanStore((state) => state.markSuggestionAsAdded);
+  const { boards, activeBoardId } = useKanbanStore();
+  const columns = boards[activeBoardId]?.columns || [];
 
-  const columnName = columns.find(c => c.id === suggestion.recommendedColumnId)?.title || 'To Do';
+  const isAdded = suggestion.isAdded;
+  const columnName = columns.find((c) => c.id === suggestion.recommendedColumnId)?.title || 'To Do';
 
   const handleAdd = () => {
+    if (isAdded) return;
+    
     addTask(
       suggestion.recommendedColumnId,
       suggestion.title,
       suggestion.description,
       suggestion.tags
     );
-    setIsAdded(true);
+    markSuggestionAsAdded(messageId, index);
   };
 
   return (

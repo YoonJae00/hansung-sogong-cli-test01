@@ -19,11 +19,6 @@ export interface Column {
   order: number;
 }
 
-export interface BoardData {
-  columns: Column[];
-  tasks: Task[];
-}
-
 export interface AISettings {
   engine: 'openai' | 'gemini' | 'ollama';
   openaiKey?: string;
@@ -37,6 +32,12 @@ export interface AISuggestion {
   description: string;
   tags: string[];
   recommendedColumnId: string;
+  isAdded?: boolean;
+}
+
+export interface AIAction {
+  action: 'ADD_TASK';
+  suggestionIndex: number;
 }
 
 export interface ChatMessage {
@@ -44,5 +45,19 @@ export interface ChatMessage {
   role: 'user' | 'assistant';
   content: string;
   suggestions?: AISuggestion[];
+  actions?: AIAction[];
   isError?: boolean;
+}
+
+export interface Board {
+  id: string;
+  title: string;
+  columns: Column[];
+  tasks: Task[];
+  chatMessages: ChatMessage[];
+}
+
+export interface BoardData {
+  boards: Record<string, Board>;
+  activeBoardId: string;
 }
