@@ -1,18 +1,27 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
-import { Task, Column, BoardData, Tag } from '../types/kanban';
+import { Task, BoardData, Tag, AISettings, ChatMessage } from '../types/kanban';
 import { v4 as uuidv4 } from 'uuid';
 
 interface KanbanState extends BoardData {
+  // Column Actions
   addColumn: (title: string) => void;
   deleteColumn: (id: string) => void;
   updateColumn: (id: string, title: string) => void;
   moveColumn: (id: string, newOrder: number) => void;
 
-  addTask: (columnId: string, title: string) => void;
+  // Task Actions
+  addTask: (columnId: string, title: string, description?: string, tagNames?: string[]) => void;
   deleteTask: (id: string) => void;
   updateTask: (id: string, updates: Partial<Omit<Task, 'id' | 'createdAt'>>) => void;
   moveTask: (taskId: string, newColumnId: string, newIndex: number) => void;
+
+  // AI Actions
+  aiSettings: AISettings;
+  setAISettings: (settings: Partial<AISettings>) => void;
+  chatMessages: ChatMessage[];
+  addChatMessage: (message: Omit<ChatMessage, 'id'>) => void;
+  clearChat: () => void;
 }
 
 const initialData: BoardData = {
@@ -29,29 +38,49 @@ const initialData: BoardData = {
       tags: [],
       createdAt: Date.now(),
     },
-    {
-      id: 'task-2',
-      columnId: 'todo',
-      title: '상태 관리 구현',
-      tags: [{ id: 'tag-1', name: 'Feature', color: 'bg-blue-500' }],
-      createdAt: Date.now(),
-    },
   ],
 };
 
+const tagColors = [
+  'bg-blue-500',
+  'bg-green-500',
+  'bg-purple-500',
+  'bg-orange-500',
+  'bg-pink-500',
+  'bg-cyan-500',
+];
+
 export const useKanbanStore = create<KanbanState>()(
   persist(
-    (set, get) => ({
+    (set) => ({
       columns: initialData.columns,
       tasks: initialData.tasks,
 
+      // AI Settings
+      aiSettings: {
+        engine: 'gemini',
+        ollamaUrl: 'http://localhost:11434',
+        ollamaModel: 'llama3',
+      },
+      setAISettings: (updates) => set((state) => ({
+        aiSettings: { ...state.aiSettings, ...updates }
+      })),
+
+      // Chat Messages
+      chatMessages: [],
+      addChatMessage: (msg) => set((state) => ({
+        chatMessages: [...state.chatMessages, { ...msg, id: uuidv4() }]
+      })),
+      clearChat: () => set({ chatMessages: [] }),
+
+      // Column Actions
       addColumn: (title) => set((state) => ({
         columns: [...state.columns, { id: uuidv4(), title, order: state.columns.length }]
       })),
 
       deleteColumn: (id) => set((state) => ({
         columns: state.columns.filter(c => c.id !== id),
-        tasks: state.tasks.filter(t => t.columnId !== id) // Remove tasks inside the column
+        tasks: state.tasks.filter(t => t.columnId !== id)
       })),
 
       updateColumn: (id, title) => set((state) => ({
@@ -67,9 +96,25 @@ export const useKanbanStore = create<KanbanState>()(
          return { columns: newCols.map((c, i) => ({...c, order: i})) };
       }),
 
-      addTask: (columnId, title) => set((state) => ({
-        tasks: [...state.tasks, { id: uuidv4(), columnId, title, tags: [], createdAt: Date.now() }]
-      })),
+      // Task Actions
+      addTask: (columnId, title, description, tagNames) => set((state) => {
+        const tags: Tag[] = (tagNames || []).map(name => ({
+          id: uuidv4(),
+          name,
+          color: tagColors[Math.floor(Math.random() * tagColors.length)]
+        }));
+
+        return {
+          tasks: [...state.tasks, { 
+            id: uuidv4(), 
+            columnId, 
+            title, 
+            description, 
+            tags, 
+            createdAt: Date.now() 
+          }]
+        };
+      }),
 
       deleteTask: (id) => set((state) => ({
         tasks: state.tasks.filter(t => t.id !== id)
@@ -87,12 +132,10 @@ export const useKanbanStore = create<KanbanState>()(
         const [task] = newTasks.splice(taskIndex, 1);
         task.columnId = newColumnId;
 
-        // Insert at new index within the specific column
         const columnTasks = newTasks.filter(t => t.columnId === newColumnId);
         if (newIndex >= columnTasks.length) {
-          newTasks.push(task); // Append to the end of the column
+          newTasks.push(task);
         } else {
-          // Find the actual index in the global tasks array
           const insertIndex = newTasks.findIndex(t => t.id === columnTasks[newIndex].id);
           newTasks.splice(insertIndex, 0, task);
         }
@@ -101,7 +144,7 @@ export const useKanbanStore = create<KanbanState>()(
       })
     }),
     {
-      name: 'kanban-storage',
+      name: 'kanban-storage-v1.1',
     }
   )
 );

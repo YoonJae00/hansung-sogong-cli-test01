@@ -19,6 +19,7 @@ import { Column } from './Column';
 import { TaskCard } from './TaskCard';
 import { Column as ColumnType, Task } from '@/types/kanban';
 import { Plus } from 'lucide-react';
+import { ChatSidebar } from './ChatSidebar';
 
 export function Board() {
   const columns = useKanbanStore((state) => state.columns);
@@ -48,7 +49,7 @@ export function Board() {
   );
 
   if (!mounted) {
-    return <div className="p-8 text-gray-500 flex items-center justify-center h-screen">Loading board...</div>;
+    return <div className="p-8 text-gray-500 flex items-center justify-center h-screen w-full">Loading board...</div>;
   }
 
   const sortedColumns = [...columns].sort((a, b) => a.order - b.order);
@@ -63,70 +64,74 @@ export function Board() {
   };
 
   return (
-    <div className="flex flex-col h-screen bg-gray-100 font-sans">
-      <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
-        <h1 className="text-xl font-bold text-gray-800">My Kanban Board</h1>
-      </header>
-      
-      <main className="flex-1 overflow-x-auto overflow-y-hidden p-6">
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCorners}
-          onDragStart={handleDragStart}
-          onDragOver={handleDragOver}
-          onDragEnd={handleDragEnd}
-        >
-          <div className="flex gap-6 h-full items-start">
-            <SortableContext items={sortedColumns.map(c => c.id)} strategy={horizontalListSortingStrategy}>
-              {sortedColumns.map((col) => (
-                <Column
-                  key={col.id}
-                  column={col}
-                  tasks={tasks.filter((t) => t.columnId === col.id)}
-                />
-              ))}
-            </SortableContext>
-            
-            {/* Add Column Button */}
-            <div className="w-80 flex-shrink-0">
-              {isAddingColumn ? (
-                <form onSubmit={handleAddColumn} className="bg-white p-3 rounded-xl shadow-sm border border-gray-200 flex flex-col gap-2">
-                  <input
-                    autoFocus
-                    type="text"
-                    placeholder="Column title..."
-                    value={newColumnTitle}
-                    onChange={(e) => setNewColumnTitle(e.target.value)}
-                    className="border border-gray-300 rounded p-2 text-sm focus:outline-none focus:border-blue-500"
+    <div className="flex h-screen bg-gray-100 font-sans overflow-hidden">
+      <div className="flex-1 flex flex-col min-w-0">
+        <header className="bg-white border-b border-gray-200 px-6 py-4 flex items-center justify-between">
+          <h1 className="text-xl font-bold text-gray-800">My Kanban Board</h1>
+        </header>
+        
+        <main className="flex-1 overflow-x-auto overflow-y-hidden p-6">
+          <DndContext
+            sensors={sensors}
+            collisionDetection={closestCorners}
+            onDragStart={handleDragStart}
+            onDragOver={handleDragOver}
+            onDragEnd={handleDragEnd}
+          >
+            <div className="flex gap-6 h-full items-start">
+              <SortableContext items={sortedColumns.map(c => c.id)} strategy={horizontalListSortingStrategy}>
+                {sortedColumns.map((col) => (
+                  <Column
+                    key={col.id}
+                    column={col}
+                    tasks={tasks.filter((t) => t.columnId === col.id)}
                   />
-                  <div className="flex gap-2">
-                    <button type="submit" className="bg-blue-500 text-white px-3 py-1 rounded text-sm hover:bg-blue-600 transition-colors">Add</button>
-                    <button type="button" onClick={() => setIsAddingColumn(false)} className="text-gray-500 px-3 py-1 rounded text-sm hover:bg-gray-100 transition-colors">Cancel</button>
-                  </div>
-                </form>
-              ) : (
-                <button
-                  onClick={() => setIsAddingColumn(true)}
-                  className="flex items-center gap-2 bg-gray-200/50 hover:bg-gray-200 text-gray-600 w-full p-4 rounded-xl transition-colors font-medium"
-                >
-                  <Plus size={20} />
-                  Add Column
-                </button>
-              )}
+                ))}
+              </SortableContext>
+              
+              {/* Add Column Button */}
+              <div className="w-80 flex-shrink-0">
+                {isAddingColumn ? (
+                  <form onSubmit={handleAddColumn} className="bg-white p-3 rounded-xl shadow-sm border border-gray-200 flex flex-col gap-2">
+                    <input
+                      autoFocus
+                      type="text"
+                      placeholder="Column title..."
+                      value={newColumnTitle}
+                      onChange={(e) => setNewColumnTitle(e.target.value)}
+                      className="border border-gray-300 rounded p-2 text-sm focus:outline-none focus:border-blue-500"
+                    />
+                    <div className="flex gap-2">
+                      <button type="submit" className="bg-blue-500 text-white px-3 py-1 rounded text-sm hover:bg-blue-600 transition-colors">Add</button>
+                      <button type="button" onClick={() => setIsAddingColumn(false)} className="text-gray-500 px-3 py-1 rounded text-sm hover:bg-gray-100 transition-colors">Cancel</button>
+                    </div>
+                  </form>
+                ) : (
+                  <button
+                    onClick={() => setIsAddingColumn(true)}
+                    className="flex items-center gap-2 bg-gray-200/50 hover:bg-gray-200 text-gray-600 w-full p-4 rounded-xl transition-colors font-medium"
+                  >
+                    <Plus size={20} />
+                    Add Column
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
 
-          <DragOverlay>
-            {activeColumn && (
-              <Column
-                column={activeColumn}
-                tasks={tasks.filter((t) => t.columnId === activeColumn.id)}
-              />
-            )}
-            {activeTask && <TaskCard task={activeTask} />}
-          </DragOverlay>
-        </DndContext>
-      </main>
+            <DragOverlay>
+              {activeColumn && (
+                <Column
+                  column={activeColumn}
+                  tasks={tasks.filter((t) => t.columnId === activeColumn.id)}
+                />
+              )}
+              {activeTask && <TaskCard task={activeTask} />}
+            </DragOverlay>
+          </DndContext>
+        </main>
+      </div>
+
+      <ChatSidebar />
     </div>
   );
 
@@ -195,7 +200,6 @@ export function Board() {
 
     const isActiveColumn = active.data.current?.type === 'Column';
     if (isActiveColumn) {
-      const activeColIndex = sortedColumns.findIndex(c => c.id === activeId);
       const overColIndex = sortedColumns.findIndex(c => c.id === overId);
       moveColumn(activeId as string, overColIndex);
     }
