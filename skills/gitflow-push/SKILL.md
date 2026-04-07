@@ -33,9 +33,12 @@ Gitflow 전략에 따라 변경 사항을 feature 브랜치에 커밋하고, dev
 
 ### 5. 마무리 (Cleanup)
 - 작업이 성공적으로 완료되었음을 알립니다.
-- 사용자에게 작업이 끝난 `feature/<feature-name>` 브랜치를 삭제할지 유지할지 묻습니다.
+- 작업이 끝난 `feature/<feature-name>` 브랜치를 로컬 및 원격에서 자동으로 삭제하여 저장소를 청결하게 유지합니다.
+  - `git branch -d feature/<feature-name>`
+  - `git push origin --delete feature/<feature-name>`
 
 ## Guidelines
 - 모든 단계에서 오류가 발생하면 즉시 중단하고 사용자에게 오류 메시지를 보여줍니다.
 - 원격 저장소(origin)가 설정되어 있지 않은 경우 사용자에게 확인을 요청합니다.
 - `main` 브랜치에 직접 푸쉬하는 상황을 방지하고 항상 `develop`을 거치도록 유도합니다.
+- **자동화:** 사용자의 번거로움을 줄이기 위해 병합 후 기능 브랜치 삭제는 기본적으로 자동 실행합니다.
